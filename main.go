@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"embed"
 	"fmt"
 	"log"
 	"os"
@@ -11,12 +12,17 @@ import (
 	"strconv"
 	"strings"
 
+	_ "embed"
+
 	"github.com/WaylonWalker/markata-go/pkg/csspurge"
 	"github.com/tdewolff/font"
 	"github.com/tdewolff/minify"
 	cssminify "github.com/tdewolff/minify/css"
 	"github.com/urfave/cli/v3"
 )
+
+//go:embed fontawesome
+var fontawesomeFS embed.FS
 
 func main() {
 	cmd := &cli.Command{
@@ -36,16 +42,18 @@ func main() {
 func run() error {
 	htmlPath := ""
 	fontPaths := []string{
-		"fontawesome/webfonts/ttf/fa-regular-400.ttf",
-		"fontawesome/webfonts/ttf/fa-solid-900.ttf",
-		"fontawesome/webfonts/ttf/fa-brands-400.ttf",
-		"fontawesome/webfonts/ttf/fa-v4compatibility.ttf",
+		"fontawesome/webfonts/fa-regular-400.ttf",
+		"fontawesome/webfonts/fa-solid-900.ttf",
+		"fontawesome/webfonts/fa-brands-400.ttf",
+		"fontawesome/webfonts/fa-v4compatibility.ttf",
 	}
 
 	fonts, err := parseFonts(fontPaths)
 	if err != nil {
 		return fmt.Errorf("parseFontawesomeFonts: %w", err)
 	}
+
+	return fmt.Errorf("Completed parsing fonts successfully")
 
 	purgedCSS, err := minifyCSS(htmlPath)
 	if err != nil {
@@ -83,9 +91,9 @@ func parseFonts(fontPaths []string) ([]*font.SFNT, error) {
 }
 
 func parseFont(fontpath string) (*font.SFNT, error) {
-	fontBytes, err := os.ReadFile(fontpath)
+	fontBytes, err := fontawesomeFS.ReadFile(fontpath)
 	if err != nil {
-		return nil, fmt.Errorf("os.ReadFile: %w", err)
+		return nil, fmt.Errorf("fontawesomeFS.ReadFile: %w", err)
 	}
 
 	sfnt, err := font.ParseSFNT(fontBytes, 0) // 0 is the first index for TTC fonts
