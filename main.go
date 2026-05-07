@@ -2,8 +2,9 @@ package main
 
 import (
 	"bytes"
-	"flag"
+	"context"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -14,22 +15,26 @@ import (
 	"github.com/tdewolff/font"
 	"github.com/tdewolff/minify"
 	cssminify "github.com/tdewolff/minify/css"
+	"github.com/urfave/cli/v3"
 )
 
 func main() {
-	flag.Parse()
-	filepath := flag.Arg(0)
-	if filepath == "" {
-		fmt.Println("filepath is required")
-		return
+	cmd := &cli.Command{
+		Name:    "FontAwesome",
+		Usage:   "Minify your CSS and font files to include only the FontAwesome icons you use.",
+		Version: "v1.0.0",
+		Action: func(ctx context.Context, command *cli.Command) error {
+			return run()
+		},
 	}
 
-	if err := run(filepath); err != nil {
-		fmt.Println("failed:", err)
+	if err := cmd.Run(context.Background(), os.Args); err != nil {
+		log.Fatal(err)
 	}
 }
 
-func run(htmlPath string) error {
+func run() error {
+	htmlPath := ""
 	fontPaths := []string{
 		"fontawesome/webfonts/ttf/fa-regular-400.ttf",
 		"fontawesome/webfonts/ttf/fa-solid-900.ttf",
