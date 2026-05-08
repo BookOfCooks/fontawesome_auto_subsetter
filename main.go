@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"embed"
 	"fmt"
@@ -9,17 +8,15 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
 	_ "embed"
 
-	"github.com/WaylonWalker/markata-go/pkg/csspurge"
 	"github.com/aymerick/douceur/css"
 	"github.com/aymerick/douceur/parser"
 	"github.com/tdewolff/font"
-	"github.com/tdewolff/minify"
-	cssminify "github.com/tdewolff/minify/css"
 	"github.com/urfave/cli/v3"
 )
 
@@ -51,7 +48,6 @@ func main() {
 }
 
 func run(workDir string) error {
-	htmlPath := ""
 	fontPaths := []string{
 		"fontawesome/webfonts/fa-regular-400.ttf",
 		"fontawesome/webfonts/fa-solid-900.ttf",
@@ -74,16 +70,13 @@ func run(workDir string) error {
 		return fmt.Errorf("searchForUsedIcons: %w", err)
 	}
 
-	for _, c := range usedIcons {
-		fmt.Printf("%s %x\n", c.name, c.code)
-	}
-
-	return fmt.Errorf("Completed finding used icons")
-
-	purgedCSS, err := minifyCSS(htmlPath)
+	purgedCSS, err := minifyCSS(usedIcons)
 	if err != nil {
-		return fmt.Errorf("writeMinifiedCSS: %w", err)
+		return fmt.Errorf("minifyCSS: %w", err)
 	}
+	fmt.Println(purgedCSS)
+
+	return fmt.Errorf("Completed purging css")
 
 	foundUnicodes, err := extractUsedIconCode(purgedCSS)
 	if err != nil {
@@ -179,25 +172,61 @@ func findFaIcons() ([]faIcon, error) {
 	return icons, nil
 }
 
-func minifyCSS(htmlPath string) (string, error) {
-	used := csspurge.NewUsedSelectors()
-	if err := csspurge.ScanHTML(htmlPath, used); err != nil {
-		return "", fmt.Errorf("csspurge.ScanHTML: %w", err)
-	}
-
-	fontawesomeCSS, err := os.ReadFile("fontawesome/css/all.css")
+func minifyCSS(icons []faIcon) (string, error) {
+	allCSS, err := fontawesomeFS.ReadFile("fontawesome/css/all.css")
 	if err != nil {
-		return "", fmt.Errorf("os.ReadFile fontawesome/css/all.css: %w", err)
+		return "", fmt.Errorf("fontawesomeFS.ReadFile: %w", err)
 	}
 
-	purged, _ := csspurge.PurgeCSS(string(fontawesomeCSS), used, csspurge.PurgeOptions{})
-
-	buf := bytes.NewBuffer(nil)
-	if err := cssminify.Minify(minify.New(), buf, strings.NewReader(purged), map[string]string{}); err != nil {
-		return "", fmt.Errorf("cssminify.Minify: %w", err)
+	stylesheet, err := parser.Parse(string(allCSS))
+	if err != nil {
+		return "", fmt.Errorf("parser.Parse: %w", err)
 	}
 
-	return buf.String(), nil
+	keepRules := []*css.Rule{}
+
+	iconNames := []string{}
+	for _, icon := range icons {
+		iconNames = append(iconNames, icon.name)
+	}
+
+	for _, rule := range stylesheet.Rules {
+		if !isFaRule(rule) {
+			keepRules = append(keepRules, rule)
+			continue
+		}
+
+		ruleIconName := rule.Selectors[0][1:] // example: fa-user
+		if slices.Contains(iconNames, ruleIconName) {
+			keepRules = append(keepRules, rule)
+		}
+	}
+
+	return (&css.Stylesheet{Rules: keepRules}).String(), nil
+}
+
+// Returns true if the rule is a Font Awesome icon rule such as:
+//
+//	.fa-user {
+//	  --fa: "\f007";
+//	}
+func isFaRule(rule *css.Rule) bool {
+	if rule.Kind != css.QualifiedRule {
+		return false
+	}
+	if len(rule.Selectors) != 1 {
+		return false
+	}
+	if !strings.HasPrefix(rule.Selectors[0], ".fa-") { // we're looking for selectors like [.fa-buy-n-large]
+		return false
+	}
+	if len(rule.Declarations) != 1 { // we're looking for declarations with a single [--fa: "value"] declaration{
+		return false
+	}
+	if rule.Declarations[0].Property != "--fa" {
+		return false
+	}
+	return true
 }
 
 func extractUsedIconCode(css string) ([]rune, error) {
