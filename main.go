@@ -15,11 +15,18 @@ import (
 	_ "embed"
 
 	"github.com/WaylonWalker/markata-go/pkg/csspurge"
+	"github.com/aymerick/douceur/css"
+	"github.com/aymerick/douceur/parser"
 	"github.com/tdewolff/font"
 	"github.com/tdewolff/minify"
 	cssminify "github.com/tdewolff/minify/css"
 	"github.com/urfave/cli/v3"
 )
+
+type faIcon struct {
+	name string
+	code rune
+}
 
 //go:embed fontawesome
 var fontawesomeFS embed.FS
@@ -53,7 +60,15 @@ func run() error {
 		return fmt.Errorf("parseFontawesomeFonts: %w", err)
 	}
 
-	return fmt.Errorf("Completed parsing fonts successfully")
+	usedIcons, err := findFaIcons()
+	if err != nil {
+		return fmt.Errorf("findFaIcons: %w", err)
+	}
+	for _, c := range usedIcons {
+		fmt.Printf("%s %x\n", c.name, c.code)
+	}
+
+	return fmt.Errorf("Completed finding --fa fonts successfully")
 
 	purgedCSS, err := minifyCSS(htmlPath)
 	if err != nil {
@@ -104,6 +119,56 @@ func parseFont(fontpath string) (*font.SFNT, error) {
 	return sfnt, nil
 }
 
+// Finds all fontawewsome icons (such as fa-user, fa-business-time, etc) by finding rules in
+// fontawesome/css/all.css that contain a "--fa: " declaration
+func findFaIcons() ([]faIcon, error) {
+	allCSS, err := fontawesomeFS.ReadFile("fontawesome/css/all.css")
+	if err != nil {
+		return nil, fmt.Errorf("fontawesomeFS.ReadFile: %w", err)
+	}
+
+	stylesheet, err := parser.Parse(string(allCSS))
+	if err != nil {
+		return nil, fmt.Errorf("parser.Parse: %w", err)
+	}
+
+	icons := []faIcon{}
+
+	for _, rule := range stylesheet.Rules {
+		if rule.Kind != css.QualifiedRule {
+			continue
+		} else if len(rule.Selectors) != 1 || !strings.HasPrefix(rule.Selectors[0], ".fa-") { // we're looking for selectors like [.fa-buy-n-large]
+			continue
+		} else if len(rule.Declarations) != 1 { // we're looking for declarations with a single [--fa: "value"] declaration{
+			continue
+		} else if rule.Declarations[0].Property != "--fa" {
+			continue
+		}
+
+		faCode := rule.Declarations[0].Value // sample: "\e06c" or "\30 " or "\!"
+		faCode = strings.Trim(faCode, `"\`)
+		faCode = strings.TrimSpace(faCode)
+
+		var codePoint uint64
+
+		if len(faCode) > 1 {
+			codePoint, err = strconv.ParseUint(faCode, 16, 16)
+			if err != nil {
+				return nil, fmt.Errorf("strconv.ParseUint(%s): %w", faCode, err)
+			}
+		} else {
+			codePoint = uint64(faCode[0])
+		}
+
+		icons = append(icons, faIcon{
+			name: rule.Selectors[0][1:],
+			code: rune(codePoint),
+		})
+	}
+
+	return icons, nil
+}
+
 func minifyCSS(htmlPath string) (string, error) {
 	used := csspurge.NewUsedSelectors()
 	if err := csspurge.ScanHTML(htmlPath, used); err != nil {
@@ -131,7 +196,7 @@ func extractUsedIconCode(css string) ([]rune, error) {
 	for _, match := range matcher.FindAllStringSubmatch(css, -1) {
 		hex, err := unicodeHexToUint16(match[1])
 		if err != nil {
-			return nil, fmt.Errorf("unicodeHexToUint16(%s): %w", string(rune(hex)), err)
+			return nil, fmt.Errorf("unicodeHexToUint16(%s): %w", match[1], err)
 		}
 		foundUnicodes = append(foundUnicodes, rune(hex))
 	}
