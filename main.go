@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"embed"
 	"fmt"
@@ -16,6 +17,8 @@ import (
 	"github.com/aymerick/douceur/css"
 	"github.com/aymerick/douceur/parser"
 	"github.com/tdewolff/font"
+	"github.com/tdewolff/minify"
+	cssminify "github.com/tdewolff/minify/css"
 	"github.com/urfave/cli/v3"
 )
 
@@ -198,7 +201,15 @@ func minifyCSS(icons []faIcon) (string, error) {
 		}
 	}
 
-	return (&css.Stylesheet{Rules: keepRules}).String(), nil
+	stylesheet.Rules = keepRules
+	in := strings.NewReader(stylesheet.String())
+	out := bytes.NewBuffer(nil)
+
+	if err := cssminify.Minify(minify.New(), out, in, nil); err != nil {
+		return "", fmt.Errorf("cssminify.Minify: %w", err)
+	}
+
+	return out.String(), nil
 }
 
 // Returns true if the rule is a Font Awesome icon rule such as:
