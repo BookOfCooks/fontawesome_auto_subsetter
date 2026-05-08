@@ -36,11 +36,16 @@ func main() {
 		Usage:   "Minify your CSS and font files to include only the FontAwesome icons you use.",
 		Version: "v1.0.0",
 		Action: func(ctx context.Context, command *cli.Command) error {
-			workDir := command.Args().Get(0)
+			outDir := command.Args().Get(0)
+			if outDir == "" {
+				return fmt.Errorf("missing output directory, please specify one, for example: fontawesome-auto-subsetter ./fontawesome")
+			}
+
+			workDir := command.Args().Get(1)
 			if workDir == "" {
 				workDir = "."
 			}
-			return run(workDir)
+			return run(outDir, workDir)
 		},
 	}
 
@@ -49,7 +54,7 @@ func main() {
 	}
 }
 
-func run(workDir string) error {
+func run(outDir string, workDir string) error {
 	fontPaths := []string{
 		"fontawesome/webfonts/fa-regular-400.ttf",
 		"fontawesome/webfonts/fa-solid-900.ttf",
@@ -87,7 +92,7 @@ func run(workDir string) error {
 		return fmt.Errorf("subsetFonts: %w", err)
 	}
 
-	if err := saveFiles(purgedCSS, subsettedFonts, fontPaths); err != nil {
+	if err := saveFiles(outDir, purgedCSS, subsettedFonts, fontPaths); err != nil {
 		return fmt.Errorf("saveFiles: %w", err)
 	}
 
@@ -268,23 +273,26 @@ func subsetFonts(fonts []*font.SFNT, foundUnicodes []rune) ([]*font.SFNT, error)
 	return subsettedFonts, nil
 }
 
-func saveFiles(allMinCss string, subsettedFonts []*font.SFNT, originalFontPaths []string) error {
-	if err := os.MkdirAll("tmp/project/fontawesome/css", 0755); err != nil {
-		return fmt.Errorf("os.MkdirAll: %w", err)
+func saveFiles(outDir string, allMinCss string, subsettedFonts []*font.SFNT, originalFontPaths []string) error {
+	cssDir := filepath.Join(outDir, "css")
+	fontsDir := filepath.Join(outDir, "webfonts")
+
+	if err := os.MkdirAll(cssDir, 0755); err != nil {
+		return fmt.Errorf("os.MkdirAll CSS: %w", err)
 	}
 
-	if err := os.MkdirAll("tmp/project/fontawesome/webfonts", 0755); err != nil {
-		return fmt.Errorf("os.MkdirAll: %w", err)
+	if err := os.MkdirAll(fontsDir, 0755); err != nil {
+		return fmt.Errorf("os.MkdirAll WEBFONTS: %w", err)
 	}
 
-	if err := os.WriteFile("tmp/project/fontawesome/css/all.min.css", []byte(allMinCss), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(cssDir, "all.min.css"), []byte(allMinCss), 0644); err != nil {
 		return fmt.Errorf("os.WriteFile: %w", err)
 	}
 
 	for i, fontPath := range originalFontPaths {
 		subsettedFont := subsettedFonts[i]
 		filename := strings.TrimSuffix(filepath.Base(fontPath), filepath.Ext(fontPath))
-		savePath := filepath.Join("tmp/project/fontawesome/webfonts", filename+".woff2")
+		savePath := filepath.Join(fontsDir, filename+".woff2")
 
 		woff2Bytes, err := subsettedFont.WriteWOFF2()
 		if err != nil {
