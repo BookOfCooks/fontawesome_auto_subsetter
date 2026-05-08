@@ -37,7 +37,11 @@ func main() {
 		Usage:   "Minify your CSS and font files to include only the FontAwesome icons you use.",
 		Version: "v1.0.0",
 		Action: func(ctx context.Context, command *cli.Command) error {
-			return run()
+			workDir := command.Args().Get(0)
+			if workDir == "" {
+				workDir = "."
+			}
+			return run(workDir)
 		},
 	}
 
@@ -46,7 +50,7 @@ func main() {
 	}
 }
 
-func run() error {
+func run(workDir string) error {
 	htmlPath := ""
 	fontPaths := []string{
 		"fontawesome/webfonts/fa-regular-400.ttf",
@@ -60,15 +64,21 @@ func run() error {
 		return fmt.Errorf("parseFontawesomeFonts: %w", err)
 	}
 
-	usedIcons, err := findFaIcons()
+	availableIcons, err := findFaIcons()
 	if err != nil {
 		return fmt.Errorf("findFaIcons: %w", err)
 	}
+
+	usedIcons, err := searchForUsedIcons(workDir, availableIcons)
+	if err != nil {
+		return fmt.Errorf("searchForUsedIcons: %w", err)
+	}
+
 	for _, c := range usedIcons {
 		fmt.Printf("%s %x\n", c.name, c.code)
 	}
 
-	return fmt.Errorf("Completed finding --fa fonts successfully")
+	return fmt.Errorf("Completed finding used icons")
 
 	purgedCSS, err := minifyCSS(htmlPath)
 	if err != nil {
