@@ -7,7 +7,6 @@ import (
 	"log"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -74,13 +73,10 @@ func run(workDir string) error {
 	if err != nil {
 		return fmt.Errorf("minifyCSS: %w", err)
 	}
-	fmt.Println(purgedCSS)
 
-	return fmt.Errorf("Completed purging css")
-
-	foundUnicodes, err := extractUsedIconCode(purgedCSS)
-	if err != nil {
-		return fmt.Errorf("extractUsedIconCode: %w", err)
+	foundUnicodes := []rune{}
+	for _, icon := range usedIcons {
+		foundUnicodes = append(foundUnicodes, icon.code)
 	}
 
 	subsettedFonts, err := subsetFonts(fonts, foundUnicodes)
@@ -227,19 +223,6 @@ func isFaRule(rule *css.Rule) bool {
 		return false
 	}
 	return true
-}
-
-func extractUsedIconCode(css string) ([]rune, error) {
-	matcher := regexp.MustCompile(`--fa:\s*"\\([a-zA-Z0-9]+)"`)
-	foundUnicodes := []rune{}
-	for _, match := range matcher.FindAllStringSubmatch(css, -1) {
-		hex, err := unicodeHexToUint16(match[1])
-		if err != nil {
-			return nil, fmt.Errorf("unicodeHexToUint16(%s): %w", match[1], err)
-		}
-		foundUnicodes = append(foundUnicodes, rune(hex))
-	}
-	return foundUnicodes, nil
 }
 
 func unicodeHexToUint16(s string) (uint16, error) {
