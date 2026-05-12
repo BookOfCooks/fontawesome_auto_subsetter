@@ -5,7 +5,7 @@ It then generates an **optimized** bundle containing an `all.min.css` file and a
 
 ## Install:
 ```sh
-go install github.com/BookOfCooks/fontawesome_auto_subsetter
+go install github.com/BookOfCooks/fontawesome_auto_subsetter@latest
 ```
 
 ## Run:
@@ -79,7 +79,7 @@ This tool is primarily for me and for the clients I work with and whose sites I 
 
 So I wrote a CLI to do it for me automatically. To install:
 ```sh
-go install github.com/BookOfCooks/fontawesome_auto_subsetter
+go install github.com/BookOfCooks/fontawesome_auto_subsetter@latest
 ```
 
 Then run:
