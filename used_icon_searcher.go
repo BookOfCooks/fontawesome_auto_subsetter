@@ -10,12 +10,17 @@ import (
 	"slices"
 )
 
+type fileWalker struct {
+	errs []error
+}
+
 func searchForUsedIcons(workDir string, icons []faIcon) ([]faIcon, error) {
 	usedIconsMap := map[string]faIcon{}
+	walker := &fileWalker{}
 
-	for file, err := range fileWalkerIter(workDir) {
+	for file, err := range walker.createIter(workDir) {
 		if err != nil {
-			return nil, fmt.Errorf("fileWalkerIter: %w", err)
+			return nil, fmt.Errorf("walker.createIter: %w", err)
 		}
 
 		words := scanWords(file)
@@ -24,6 +29,12 @@ func searchForUsedIcons(workDir string, icons []faIcon) ([]faIcon, error) {
 				usedIconsMap[icon.name] = icon
 			}
 		}
+	}
+
+	if len(walker.errs) > 0 {
+		const colorRed = "\033[31m"
+		const colorReset = "\033[0m"
+		fmt.Println(colorRed+"Failed to read", len(walker.errs), "files", colorReset)
 	}
 
 	var usedIcons []faIcon = slices.Collect(maps.Values(usedIconsMap))
@@ -63,7 +74,7 @@ func scanWords(file []byte) []string {
 	return words
 }
 
-func fileWalkerIter(root string) iter.Seq2[[]byte, error] {
+func (walker *fileWalker) createIter(root string) iter.Seq2[[]byte, error] {
 	return func(yield func([]byte, error) bool) {
 		err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 			if err != nil {
@@ -74,7 +85,8 @@ func fileWalkerIter(root string) iter.Seq2[[]byte, error] {
 
 			contents, err := os.ReadFile(path)
 			if err != nil {
-				return fmt.Errorf("os.OpenFile: %w", err)
+				walker.errs = append(walker.errs, fmt.Errorf("os.ReadFile: %w", err))
+				return nil
 			}
 
 			if !yield(contents, nil) {
