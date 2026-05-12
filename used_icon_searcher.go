@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"fmt"
 	"io/fs"
 	"iter"
@@ -19,8 +18,9 @@ func searchForUsedIcons(workDir string, icons []faIcon) ([]faIcon, error) {
 			return nil, fmt.Errorf("fileWalkerIter: %w", err)
 		}
 
+		words := scanWords(file)
 		for _, icon := range icons {
-			if bytes.Contains(file, []byte(icon.name)) {
+			if slices.Contains(words, icon.name) {
 				usedIconsMap[icon.name] = icon
 			}
 		}
@@ -28,6 +28,39 @@ func searchForUsedIcons(workDir string, icons []faIcon) ([]faIcon, error) {
 
 	var usedIcons []faIcon = slices.Collect(maps.Values(usedIconsMap))
 	return usedIcons, nil
+}
+
+// Scans a file for "fa-" words such as "fa-home", "fa-user", etc
+func scanWords(file []byte) []string {
+	words := []string{}
+
+	for i := 0; i < len(file)-2; i++ {
+		// Fast inline check for "fa-"
+		if file[i] != 'f' || file[i+1] != 'a' || file[i+2] != '-' {
+			continue
+		}
+
+		start := i
+		i += 3
+
+		for i < len(file) {
+			c := file[i]
+
+			if (c >= 'a' && c <= 'z') ||
+				(c >= 'A' && c <= 'Z') ||
+				(c >= '0' && c <= '9') ||
+				c == '-' {
+				i++
+				continue
+			}
+
+			break
+		}
+
+		words = append(words, string(file[start:i]))
+	}
+
+	return words
 }
 
 func fileWalkerIter(root string) iter.Seq2[[]byte, error] {
