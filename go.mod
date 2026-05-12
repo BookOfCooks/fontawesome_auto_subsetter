@@ -1,4 +1,4 @@
-module fontawesome_auto_subsetter
+module github.com/BookOfCooks/fontawesome_auto_subsetter
 
 go 1.26.1
 
