@@ -39,12 +39,12 @@ func main() {
 		Action: func(ctx context.Context, command *cli.Command) error {
 			workDir := command.Args().Get(0)
 			if workDir == "" {
-				return fmt.Errorf("missing work directory, please specify one, for example: [fontawesome-auto-subsetter ./src ./dist/fontawesome]")
+				return fmt.Errorf("missing work directory, please specify one, for example: [fontawesome_auto_subsetter ./src ./dist/fontawesome]")
 			}
 
 			outDir := command.Args().Get(1)
 			if outDir == "" {
-				return fmt.Errorf("missing output directory, please specify one, for example: [fontawesome-auto-subsetter ./src ./dist/fontawesome]")
+				return fmt.Errorf("missing output directory, please specify one, for example: [fontawesome_auto_subsetter ./src ./dist/fontawesome]")
 			}
 			return run(workDir, outDir)
 		},
