@@ -18,7 +18,10 @@ func searchForUsedIcons(workDir string, icons []faIcon) ([]faIcon, error) {
 	usedIconsMap := map[string]faIcon{}
 	walker := &fileWalker{}
 
-	for file, err := range walker.createIter(workDir) {
+	skipDirs := []string{".git", "node_modules"}
+	skipExts := []string{".mp3", ".mp4", ".m4a", ".ttf", ".woff", ".woff2", ".eot", ".jpg", ".png", ".svg", ".gif", ".jpeg", ".ico"}
+
+	for file, err := range walker.createIter(workDir, skipDirs, skipExts) {
 		if err != nil {
 			return nil, fmt.Errorf("walker.createIter: %w", err)
 		}
@@ -74,12 +77,17 @@ func scanWords(file []byte) []string {
 	return words
 }
 
-func (walker *fileWalker) createIter(root string) iter.Seq2[[]byte, error] {
+func (walker *fileWalker) createIter(root string, skipDirs []string, skipExts []string) iter.Seq2[[]byte, error] {
 	return func(yield func([]byte, error) bool) {
 		err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 			if err != nil {
 				return err
 			} else if d.IsDir() {
+				if slices.Contains(skipDirs, d.Name()) {
+					return filepath.SkipDir
+				}
+				return nil
+			} else if ext := filepath.Ext(path); ext == "" || slices.Contains(skipExts, ext) {
 				return nil
 			}
 
