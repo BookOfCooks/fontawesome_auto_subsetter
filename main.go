@@ -32,20 +32,21 @@ var fontawesomeFS embed.FS
 
 func main() {
 	cmd := &cli.Command{
-		Name:    "FontAwesome",
-		Usage:   "Minify your CSS and font files to include only the FontAwesome icons you use.",
-		Version: "v1.0.0",
+		Name:      "FontAwesome",
+		Usage:     "Minify your CSS and font files to include only the FontAwesome icons you use.",
+		Version:   "v1.0.0",
+		ArgsUsage: "[workDir] [outDir]",
 		Action: func(ctx context.Context, command *cli.Command) error {
-			outDir := command.Args().Get(0)
-			if outDir == "" {
-				return fmt.Errorf("missing output directory, please specify one, for example: fontawesome-auto-subsetter ./fontawesome")
+			workDir := command.Args().Get(0)
+			if workDir == "" {
+				return fmt.Errorf("missing work directory, please specify one, for example: [fontawesome-auto-subsetter ./src ./dist/fontawesome]")
 			}
 
-			workDir := command.Args().Get(1)
-			if workDir == "" {
-				workDir = "."
+			outDir := command.Args().Get(1)
+			if outDir == "" {
+				return fmt.Errorf("missing output directory, please specify one, for example: [fontawesome-auto-subsetter ./src ./dist/fontawesome]")
 			}
-			return run(outDir, workDir)
+			return run(workDir, outDir)
 		},
 	}
 
@@ -54,7 +55,7 @@ func main() {
 	}
 }
 
-func run(outDir string, workDir string) error {
+func run(workDir string, outDir string) error {
 	fontPaths := []string{
 		"fontawesome/webfonts/fa-regular-400.ttf",
 		"fontawesome/webfonts/fa-solid-900.ttf",
